@@ -201,13 +201,23 @@ export default function Product() {
                             Chi Tiết
                           </Link>
                           
-                          {/* 📍 Nút Mua ngay (Truyền cả object item vào hàm) */}
-                          <button 
-                            className="w-[60%] flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl bg-[#0b2a4a] text-white font-black text-xs uppercase shadow-md shadow-[#0b2a4a]/20 hover:bg-black hover:-translate-y-0.5 transition-all duration-300"
-                            onClick={() => handleBuyNow(item)}
-                          >
-                            <span className="text-sm">💳</span> MUA NGAY
-                          </button>
+                         {/* 📍 Nút Mua ngay (Truyền cả object item vào hàm) - ĐÃ THÊM VALIDATE */}
+                          {/* Lưu ý: Bạn hãy đổi chữ 'quantity' thành đúng tên trường số lượng trong Database của bạn (ví dụ: soLuong, stock...) */}
+                          {item.stock > 0 ? (
+                            <button 
+                              className="w-[60%] flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl bg-[#0b2a4a] text-white font-black text-xs uppercase shadow-md shadow-[#0b2a4a]/20 hover:bg-black hover:-translate-y-0.5 transition-all duration-300"
+                              onClick={() => handleBuyNow(item)}
+                            >
+                              <span className="text-sm">💳</span> MUA NGAY
+                            </button>
+                          ) : (
+                            <button 
+                              disabled
+                              className="w-[60%] flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl bg-gray-200 text-gray-400 font-black text-xs uppercase cursor-not-allowed shadow-none border border-gray-300 transition-none"
+                            >
+                              <span className="text-sm">🚫</span> HẾT HÀNG
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

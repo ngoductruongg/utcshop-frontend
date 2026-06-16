@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { 
   useGetAllBookingsQuery, 
@@ -5,10 +6,10 @@ import {
   useQuickBlockTimeMutation,
   useGetQuickBlocksQuery,      
   useDeleteQuickBlockMutation, 
-  useGetNoShowStatsQuery // 👈 1. ĐÃ THÊM HOOK THỐNG KÊ
+  useGetNoShowStatsQuery 
 } from '../../Api/bookingApi';
-import Swal from 'sweetalert2'; // Nhớ import thư viện ở đầu file
-// Hàm format thời gian từ chuẩn ISO String sang dạng dễ đọc
+import Swal from 'sweetalert2'; 
+
 const formatDateTime = (isoString: string) => {
   if (!isoString) return { date: '', time: '' };
   const dateObj = new Date(isoString);
@@ -16,6 +17,13 @@ const formatDateTime = (isoString: string) => {
   const date = dateObj.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   return { time, date };
 };
+
+// 📍 MỚI: TẠO DANH SÁCH KHUNG GIỜ CỐ ĐỊNH (Cách nhau 30 phút)
+const timeSlots: string[] = [];
+for (let h = 8; h <= 21; h++) {
+  timeSlots.push(`${h.toString().padStart(2, '0')}:00`);
+  timeSlots.push(`${h.toString().padStart(2, '0')}:30`);
+}
 
 export default function ManageBookings() {
   const [page, setPage] = useState(1);
@@ -32,16 +40,13 @@ export default function ManageBookings() {
   const [updateStatus, { isLoading: isUpdating }] = useUpdateBookingStatusMutation();
   const [quickBlock, { isLoading: isBlocking }] = useQuickBlockTimeMutation(); 
 
-  // 📍 HOOK QUẢN LÝ MỞ KHÓA LỊCH
   const { data: blocksData } = useGetQuickBlocksQuery();
   const activeBlocks = blocksData?.data || [];
   const [deleteBlock, { isLoading: isUnblocking }] = useDeleteQuickBlockMutation();
 
-  // 📍 HOOK LẤY THỐNG KÊ NO-SHOW (MỚI)
   const { data: statsData } = useGetNoShowStatsQuery();
   const noShowStats = statsData?.data || [];
 
-  // Tạm thời lấy danh sách thợ từ các đơn hàng đã có
   const bookings = data?.data || [];
   const uniqueStylists = Array.from(new Set(bookings.map((b: any) => b.stylist?._id)))
     .map(id => bookings.find((b: any) => b.stylist?._id === id)?.stylist)
@@ -59,13 +64,9 @@ export default function ManageBookings() {
     setPage(1); 
   };
 
-  
-
   const handleStatusChange = async (id: string, newStatus: string) => {
     try {
       await updateStatus({ id, status: newStatus }).unwrap();
-      
-      // Thông báo Toast thành công siêu xịn
       Swal.fire({
         toast: true, position: 'top-end', icon: 'success',
         title: 'Cập nhật trạng thái thành công!',
@@ -79,9 +80,20 @@ export default function ManageBookings() {
     }
   };
 
-  // 📍 HÀM XỬ LÝ KHÓA LỊCH
   const handleQuickBlock = async (stylistId: string, time: string, date: string, duration: number) => {
-    if (!window.confirm(`🚨 Khóa lịch lúc ${time} ngày ${date} trong ${duration} phút?`)) return;
+    const confirm = await Swal.fire({
+      title: 'Khóa lịch nhanh?',
+      text: `Bạn muốn khóa lịch lúc ${time} ngày ${date} trong ${duration} phút?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626', 
+      cancelButtonColor: '#9ca3af',
+      confirmButtonText: 'Khóa ngay',
+      cancelButtonText: 'Hủy bỏ',
+      customClass: { popup: 'rounded-2xl' }
+    });
+
+    if (!confirm.isConfirmed) return;
 
     const startTimeStr = `${date}T${time}:00`;
 
@@ -93,21 +105,56 @@ export default function ManageBookings() {
         reason: "Khách vãng lai"
       }).unwrap();
 
-      alert("✅ Đã khóa lịch thành công!");
+      Swal.fire({
+        icon: 'success',
+        title: 'Thành công!',
+        text: 'Đã khóa lịch thành công!',
+        timer: 1500,
+        showConfirmButton: false
+      });
     } catch (error: any) {
-      alert(error?.data?.message || "❌ Lỗi không thể khóa lịch!");
+      Swal.fire({
+        icon: 'error',
+        title: 'Không thể khóa lịch',
+        text: error?.data?.message || "Có lỗi hệ thống xảy ra khi khóa lịch!",
+        confirmButtonColor: '#0b2a4a',
+        customClass: { popup: 'rounded-2xl' }
+      });
     }
   };
 
-  // 📍 HÀM XỬ LÝ MỞ KHÓA
   const handleUnlock = async (id: string, time: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn MỞ KHÓA lúc ${time} không? Khách hàng sẽ có thể đặt lại vào giờ này.`)) return;
+    const confirm = await Swal.fire({
+      title: 'Mở khóa lịch?',
+      text: `Bạn có chắc chắn muốn MỞ KHÓA lúc ${time} không? Khách hàng sẽ có thể tiếp tục đặt vào giờ này.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#ea580c', 
+      cancelButtonColor: '#9ca3af',
+      confirmButtonText: 'Có, Mở khóa',
+      cancelButtonText: 'Hủy bỏ',
+      customClass: { popup: 'rounded-2xl' }
+    });
+
+    if (!confirm.isConfirmed) return;
 
     try {
       await deleteBlock(id).unwrap();
-      alert("✅ Đã mở khóa thành công!");
-    } catch (error) {
-      alert("❌ Lỗi không thể mở khóa!");
+      Swal.fire({
+        icon: 'success',
+        title: 'Đã mở khóa!',
+        text: 'Khung giờ này đã sẵn sàng để đặt lịch lại.',
+        timer: 1500,
+        showConfirmButton: false
+      });
+    } catch (error: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Lỗi',
+        text: error?.data?.message || "Không thể mở khóa lịch!",
+        confirmButtonColor: '#0b2a4a',
+        customClass: { popup: 'rounded-2xl' }
+      });
     }
   };
 
@@ -142,7 +189,18 @@ export default function ManageBookings() {
           </select>
 
           <input type="date" name="date" required defaultValue={new Date().toISOString().split('T')[0]} className="px-3 py-2 border border-red-200 rounded-lg text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-red-400"/>
-          <input type="time" name="time" required className="px-3 py-2 border border-red-200 rounded-lg text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-red-400"/>
+          
+          {/* 📍 ĐÃ SỬA: Đổi Input Time thành Select Time */}
+          <select 
+            name="time" 
+            required 
+            className="px-3 py-2 border border-red-200 rounded-lg text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-red-400 bg-white"
+          >
+            <option value="">-- Chọn Giờ --</option>
+            {timeSlots.map((time) => (
+              <option key={time} value={time}>{time}</option>
+            ))}
+          </select>
 
           <select name="duration" required className="px-3 py-2 border border-red-200 rounded-lg text-sm font-bold text-red-700 outline-none focus:ring-2 focus:ring-red-400 bg-white">
             <option value="30">Khóa 30 phút</option>
@@ -157,7 +215,7 @@ export default function ManageBookings() {
         </form>
       </div>
 
-      {/* ================= 2. BẢNG PHONG THẦN KHÁCH BÙNG LỊCH (MỚI THÊM) ================= */}
+      {/* ================= 2. BẢNG PHONG THẦN KHÁCH BÙNG LỊCH ================= */}
       {noShowStats.length > 0 && (
         <div className="bg-gray-900 rounded-xl p-5 mb-6 shadow-xl border border-gray-800 relative overflow-hidden">
           <div className="absolute top-0 left-0 w-1 bg-red-500 h-full"></div>
@@ -166,7 +224,6 @@ export default function ManageBookings() {
           </h3>
           <div className="flex flex-wrap gap-4">
             {noShowStats.map((stat: any, index: number) => {
-              // Xử lý link ảnh
               const realImage = stat.avatar?.startsWith('http') ? stat.avatar : stat.avatar ? `http://localhost:5000${stat.avatar.startsWith('/') ? '' : '/'}${stat.avatar}` : null;
               
               return (
@@ -179,7 +236,6 @@ export default function ManageBookings() {
                         stat.name.charAt(0).toUpperCase()
                       )}
                     </div>
-                    {/* Trao vương miện cho người nhọ nhất */}
                     {index === 0 && <span className="absolute -top-3 -right-2 text-2xl filter drop-shadow-md">👑</span>}
                   </div>
                   <div>
@@ -384,3 +440,4 @@ export default function ManageBookings() {
     </div>
   );
 }
+

@@ -1,90 +1,137 @@
 import { useState, useEffect } from 'react';
 
-interface ReviewModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (data: { rating: number; comment: string }) => void;
-  stylistName: string;
-  isSubmitting: boolean;
-}
-
-export default function ReviewModal({ isOpen, onClose, onSubmit, stylistName, isSubmitting }: ReviewModalProps) {
-  const [rating, setRating] = useState(5); // Mặc định 5 sao
-  const [hover, setHover] = useState(0);   // Trạng thái khi di chuột qua sao
+export default function ReviewModal({ 
+  isOpen, 
+  onClose, 
+  onSubmit, 
+  stylistName, 
+  isSubmitting, 
+  initialData // Nhận dữ liệu đánh giá cũ từ MyBookings truyền sang
+}: any) {
+  const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
 
-  // Reset form mỗi khi mở lại Modal
+  // 📍 TỰ ĐỘNG ĐIỀN DỮ LIỆU CŨ KHI MỞ FORM SỬA
   useEffect(() => {
     if (isOpen) {
-      setRating(5);
-      setHover(0);
-      setComment('');
+      if (initialData) {
+        // Đang ở chế độ Sửa -> Đổ sao và comment cũ vào
+        setRating(initialData.rating);
+        setComment(initialData.comment);
+      } else {
+        // Chế độ Thêm mới -> Xóa trắng form
+        setRating(5);
+        setComment('');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialData]);
 
   if (!isOpen) return null;
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({ rating, comment });
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/60 z-[999] flex items-center justify-center p-4 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl animate-scale-in">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+      
+      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden relative transform transition-all scale-100 opacity-100">
         
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="w-16 h-16 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-            ⭐
+        {/* HEADER POPUP */}
+        <div className="bg-[#0b2a4a] p-6 text-center relative overflow-hidden">
+          {/* Nút X đóng popup */}
+          <button 
+            onClick={onClose} 
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/10 text-white/70 hover:bg-red-500 hover:text-white transition-colors"
+          >
+            ✕
+          </button>
+          
+          <div className="w-12 h-12 bg-[#F5D580] rounded-full flex items-center justify-center text-2xl mx-auto mb-3 shadow-lg">
+            {initialData ? '✏️' : '⭐'}
           </div>
-          <h2 className="text-2xl font-black text-gray-800">Đánh giá dịch vụ</h2>
-          <p className="text-gray-500 text-sm mt-1">
-            Bạn thấy tay nghề của <span className="font-bold text-blue-600">{stylistName}</span> hôm nay thế nào?
+          
+          <h3 className="text-xl font-black text-[#F5D580] uppercase tracking-wider">
+            {initialData ? 'Sửa Đánh Giá' : 'Đánh Giá Dịch Vụ'}
+          </h3>
+          <p className="text-white/80 text-sm mt-1.5 font-medium">
+            Stylist thực hiện: <span className="font-bold text-white">{stylistName || 'Thợ của tiệm'}</span>
           </p>
         </div>
 
-        {/* 📍 KHU VỰC CHỌN SAO (Interactive Stars) */}
-        <div className="flex justify-center gap-3 mb-8">
-          {[1, 2, 3, 4, 5].map((star) => (
+        {/* BODY POPUP */}
+        <form onSubmit={handleSubmit} className="p-6 sm:p-8">
+          
+          {/* Chọn số sao */}
+          <div className="mb-6 text-center">
+            <p className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">
+              Mức độ hài lòng của bạn
+            </p>
+            <div className="flex justify-center gap-2 sm:gap-3">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  type="button"
+                  key={star}
+                  onClick={() => setRating(star)}
+                  className={`text-4xl sm:text-5xl transition-transform duration-200 hover:scale-110 active:scale-95 ${
+                    star <= rating 
+                      ? 'text-yellow-400 drop-shadow-[0_2px_4px_rgba(250,204,21,0.4)]' 
+                      : 'text-gray-200 hover:text-yellow-200'
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-bold text-yellow-600 mt-3 bg-yellow-50 inline-block px-3 py-1 rounded-full border border-yellow-100">
+              {rating === 1 && 'Rất tệ 😞'}
+              {rating === 2 && 'Tệ 😕'}
+              {rating === 3 && 'Bình thường 😐'}
+              {rating === 4 && 'Tốt 🙂'}
+              {rating === 5 && 'Tuyệt vời 😍'}
+            </p>
+          </div>
+
+          {/* Ô nhập bình luận */}
+          <div className="mb-8">
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+              Chia sẻ trải nghiệm (Tùy chọn)
+            </label>
+            <div className="relative">
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Dịch vụ làm bạn hài lòng chứ?..."
+                rows={4}
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl p-4 outline-none transition-all focus:bg-white focus:border-[#0b2a4a] focus:ring-2 focus:ring-[#0b2a4a]/20 resize-none text-gray-700 font-medium text-sm"
+              ></textarea>
+            </div>
+          </div>
+
+          {/* 2 Nút bấm */}
+          <div className="flex gap-3">
             <button
-              key={star}
               type="button"
-              className={`text-5xl transition-all duration-200 transform ${
-                star <= (hover || rating) ? 'text-yellow-400 scale-110' : 'text-gray-200'
-              } hover:scale-125`}
-              onClick={() => setRating(star)}
-              onMouseEnter={() => setHover(star)}
-              onMouseLeave={() => setHover(0)}
+              onClick={onClose}
+              className="flex-1 py-3.5 rounded-xl font-black text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors uppercase tracking-widest text-xs"
             >
-              ★
+              HỦY BỎ
             </button>
-          ))}
-        </div>
-
-        {/* Ô nhập bình luận */}
-        <div className="mb-6">
-          <label className="block text-sm font-bold text-gray-700 mb-2">Cảm nhận của bạn</label>
-          <textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Ví dụ: Thợ cắt rất tỉ mỉ, tư vấn nhiệt tình, không gian sạch sẽ..."
-            className="w-full border-2 border-gray-100 rounded-2xl p-4 outline-none focus:border-yellow-400 focus:ring-0 transition-all min-h-[120px] text-sm bg-gray-50"
-          />
-        </div>
-
-        {/* Nút thao tác */}
-        <div className="flex gap-4">
-          <button
-            onClick={onClose}
-            className="flex-1 py-3.5 font-bold text-gray-500 bg-gray-100 rounded-2xl hover:bg-gray-200 transition-colors"
-            disabled={isSubmitting}
-          >
-            Để sau
-          </button>
-          <button
-            onClick={() => onSubmit({ rating, comment })}
-            disabled={isSubmitting}
-            className="flex-1 py-3.5 font-black text-white bg-blue-600 rounded-2xl shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all disabled:bg-blue-300"
-          >
-            {isSubmitting ? 'ĐANG GỬI...' : 'GỬI ĐÁNH GIÁ'}
-          </button>
-        </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex-1 py-3.5 rounded-xl font-black text-[#0b2a4a] bg-[#F5D580] hover:bg-[#e5c570] transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2 uppercase tracking-widest text-xs shadow-md"
+            >
+              {isSubmitting ? (
+                <span className="animate-pulse">ĐANG LƯU...</span>
+              ) : (
+                initialData ? 'CẬP NHẬT' : 'GỬI ĐÁNH GIÁ'
+              )}
+            </button>
+          </div>
+        </form>
+        
       </div>
     </div>
   );

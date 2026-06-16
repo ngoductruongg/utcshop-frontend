@@ -18,17 +18,31 @@ export default function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [mainImage, setMainImage] = useState<string>('');
 
-  useEffect(() => {
-    if (product && product.image) {
-      setMainImage(product.image);
-    }
-  }, [product]);
+  // ==========================================
+  // 📍 XỬ LÝ LƯỢNG TỒN KHO AN TOÀN
+  // ==========================================
+  // Đảm bảo ép về kiểu số, nếu không có dữ liệu trả về thì mặc định không khóa nhầm
+  const stockCount = product?.stock !== undefined ? Number(product.stock) : 1; 
+  const isOutOfStock = product?.stock !== undefined && stockCount < 1;
 
-  const handleIncrease = () => setQuantity(prev => prev + 1);
+  useEffect(() => {
+    if (product) {
+      if (product.image) {
+        setMainImage(product.image);
+      }
+      setQuantity(isOutOfStock ? 0 : 1);
+    }
+  }, [product, isOutOfStock]);
+
+  const handleIncrease = () => {
+    if (product && quantity < product.stock) {
+      setQuantity(prev => prev + 1);
+    }
+  };
   const handleDecrease = () => setQuantity(prev => (prev > 1 ? prev - 1 : 1));
 
   // ==========================================
-  // XỬ LÝ THÊM VÀO GIỎ HÀNG
+  // XỬ LÝ THÊM VÀO GIỎ HÀNG 
   // ==========================================
   const handleAddToCart = async () => {
     try {
@@ -38,20 +52,33 @@ export default function ProductDetail() {
         title: 'Đã thêm vào giỏ hàng!', showConfirmButton: false, timer: 2000,
       });
     } catch (error: any) {
-      if (error.status !== 401) {
-         console.error("Lỗi thêm giỏ hàng:", error);
+      if (error.status === 401) {
+        Swal.fire({
+          icon: 'warning', title: 'Chưa đăng nhập', text: 'Vui lòng đăng nhập để thêm vào giỏ hàng!',
+          confirmButtonColor: '#0b2a4a', customClass: { popup: 'rounded-2xl' }
+        });
+      } else {
+         Swal.fire({
+           icon: 'error',
+           title: 'Không thể thêm!',
+           text: error?.data?.message || 'Có lỗi xảy ra khi thêm vào giỏ hàng!',
+           confirmButtonColor: '#0b2a4a',
+           customClass: { popup: 'rounded-2xl' }
+         });
       }
     }
   };
 
   // ==========================================
-  // 📍 XỬ LÝ NÚT MUA NGAY (TRUYỀN DATA TRỰC TIẾP, KHÔNG LƯU VÀO GIỎ)
+  // XỬ LÝ NÚT MUA NGAY 
   // ==========================================
   const handleBuyNow = () => {
+    if (isOutOfStock) return; // Chốt chặn an toàn lần 2
+
     Swal.fire({
       title: 'Mua Ngay',
       html: `
-        <p class="text-sm text-gray-500 mb-6 font-medium">Vui lòng chọn số lượng bạn muốn mua:</p>
+        <p class="text-sm text-gray-500 mb-6 font-medium">Vui lòng chọn số lượng bạn muốn mua (Kho còn: ${product.stock}):</p>
         <div class="flex items-center justify-center gap-3">
           <button id="swal-btn-minus" class="w-12 h-12 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-xl text-2xl font-black text-[#0b2a4a] transition-colors active:scale-95">-</button>
           
@@ -59,7 +86,8 @@ export default function ProductDetail() {
             id="swal-input-qty" 
             type="number" 
             min="1" 
-            value="${quantity}" 
+            max="${product.stock}"
+            value="${quantity > product.stock ? product.stock : quantity}" 
             readonly
             class="w-20 h-12 border-2 border-[#0b2a4a] bg-gray-50 rounded-xl text-center text-xl font-black outline-none text-[#0b2a4a]" 
           />
@@ -91,17 +119,26 @@ export default function ProductDetail() {
 
           plusBtn.addEventListener('click', () => {
             let currentVal = parseInt(inputQty.value) || 1;
-            inputQty.value = (currentVal + 1).toString();
+            if (currentVal < product.stock) {
+              inputQty.value = (currentVal + 1).toString();
+            } else {
+              Swal.showValidationMessage(`Rất tiếc, kho chỉ còn ${product.stock} sản phẩm!`);
+            }
           });
         }
       },
       preConfirm: () => {
         const inputVal = (document.getElementById('swal-input-qty') as HTMLInputElement).value;
-        return parseInt(inputVal) || 1; 
+        const finalQty = parseInt(inputVal) || 1; 
+        
+        if (finalQty > product.stock) {
+          Swal.showValidationMessage(`Số lượng vượt quá tồn kho (${product.stock})`);
+          return false;
+        }
+        return finalQty;
       }
     }).then((result) => {
       if (result.isConfirmed && result.value) {
-        // 📍 TRUYỀN DATA QUA STATE (Bỏ qua API Cart)
         navigate('/checkout', { 
           state: { 
             buyNowItem: {
@@ -187,29 +224,56 @@ export default function ProductDetail() {
 
             <div className="flex items-center gap-6 mb-8">
               <span className="font-black text-sm text-gray-400 uppercase tracking-wider">Số lượng</span>
-              <div className="flex items-center border-2 border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
-                <button onClick={handleDecrease} className="px-5 py-2.5 hover:bg-gray-100 font-black text-xl text-[#0b2a4a] transition-colors active:bg-gray-200">-</button>
-                <span className="px-6 py-2.5 font-black text-lg bg-gray-50 border-x-2 border-gray-200 w-16 text-center text-[#0b2a4a]">{quantity}</span>
-                <button onClick={handleIncrease} className="px-5 py-2.5 hover:bg-gray-100 font-black text-xl text-[#0b2a4a] transition-colors active:bg-gray-200">+</button>
+              
+              {/* 📍 CHỌN SỐ LƯỢNG (Khóa khi hết hàng) */}
+              <div className={`flex items-center border-2 ${isOutOfStock ? 'border-gray-100 bg-gray-50' : 'border-gray-200 bg-white'} rounded-xl overflow-hidden shadow-sm`}>
+                <button 
+                  onClick={handleDecrease} 
+                  disabled={isOutOfStock}
+                  className={`px-5 py-2.5 font-black text-xl transition-colors ${
+                    isOutOfStock ? 'text-gray-300 pointer-events-none cursor-not-allowed' : 'text-[#0b2a4a] hover:bg-gray-100 active:bg-gray-200'
+                  }`}
+                >-</button>
+                <span className={`px-6 py-2.5 font-black text-lg border-x-2 border-gray-200 w-16 text-center ${
+                  isOutOfStock ? 'text-gray-400 bg-gray-50' : 'text-[#0b2a4a] bg-gray-50'
+                }`}>{quantity}</span>
+                <button 
+                  onClick={handleIncrease} 
+                  disabled={isOutOfStock}
+                  className={`px-5 py-2.5 font-black text-xl transition-colors ${
+                    isOutOfStock ? 'text-gray-300 pointer-events-none cursor-not-allowed' : 'text-[#0b2a4a] hover:bg-gray-100 active:bg-gray-200'
+                  }`}
+                >+</button>
               </div>
             </div>
 
+            {/* 📍 2 NÚT ACTION (Bọc lại bằng toán tử 3 ngôi cực kỳ chặt chẽ) */}
             <div className="flex flex-col sm:flex-row gap-4 mt-auto">
+              
               <button 
                 onClick={handleAddToCart}
-                disabled={isAdding}
-                className="flex-1 border-2 border-[#0b2a4a] text-[#0b2a4a] hover:bg-[#0b2a4a] hover:text-white font-black py-4 px-6 rounded-xl transition-all duration-300 text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group"
+                disabled={isAdding || isOutOfStock}
+                className={`flex-1 border-2 font-black py-4 px-6 rounded-xl transition-all duration-300 text-sm uppercase tracking-wider flex items-center justify-center gap-2 group ${
+                  isAdding || isOutOfStock 
+                    ? 'border-gray-200 text-gray-400 bg-gray-100 cursor-not-allowed pointer-events-none' 
+                    : 'border-[#0b2a4a] text-[#0b2a4a] hover:bg-[#0b2a4a] hover:text-white'
+                }`}
               >
-                <span className="text-xl group-hover:scale-110 transition-transform">🛒</span> Thêm Giỏ Hàng
+                {isOutOfStock ? '❌ Đã hết hàng' : <><span className="text-xl group-hover:scale-110 transition-transform">🛒</span> Thêm Giỏ Hàng</>}
               </button>
               
               <button 
                 onClick={handleBuyNow}
-                disabled={isAdding}
-                className="flex-1 bg-[#0b2a4a] text-white hover:bg-black font-black py-4 px-6 rounded-xl shadow-lg shadow-[#0b2a4a]/30 transition-all duration-300 transform hover:-translate-y-1 text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:bg-gray-400 disabled:shadow-none"
+                disabled={isAdding || isOutOfStock}
+                className={`flex-1 font-black py-4 px-6 rounded-xl transition-all duration-300 text-sm uppercase tracking-wider flex items-center justify-center gap-2 ${
+                  isAdding || isOutOfStock
+                    ? 'bg-gray-300 text-white cursor-not-allowed pointer-events-none shadow-none'
+                    : 'bg-[#0b2a4a] text-white hover:bg-black shadow-lg shadow-[#0b2a4a]/30 transform hover:-translate-y-1'
+                }`}
               >
-                <span className="text-xl">💳</span> Mua Ngay
+                {isOutOfStock ? '❌ Đã hết hàng' : <><span className="text-xl">💳</span> Mua Ngay</>}
               </button>
+
             </div>
 
             <div className="mt-8 flex gap-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">

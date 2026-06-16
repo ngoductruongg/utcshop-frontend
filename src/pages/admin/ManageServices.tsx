@@ -23,8 +23,15 @@ export default function ManageServices() {
         try {
           await deleteService(id).unwrap();
           Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Đã xóa dịch vụ thành công!', showConfirmButton: false, timer: 2000 });
-        } catch (error) {
-          Swal.fire({ icon: 'error', title: 'Lỗi', text: 'Xóa thất bại. Vui lòng thử lại!', confirmButtonColor: '#0b2a4a', customClass: { popup: 'rounded-2xl' } });
+        } catch (error: any) {
+          // 📍 ĐÃ SỬA CHỖ NÀY: Bắt thông báo lỗi chi tiết từ Backend
+          Swal.fire({ 
+            icon: 'error', 
+            title: 'Không thể xóa', 
+            text: error?.data?.message || 'Xóa thất bại. Vui lòng thử lại!', 
+            confirmButtonColor: '#0b2a4a', 
+            customClass: { popup: 'rounded-2xl' } 
+          });
         }
       }
     });

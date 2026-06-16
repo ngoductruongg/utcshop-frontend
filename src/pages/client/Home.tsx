@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import HomeBanner from '../../components/HomeBanner';
 
 // =================================================================
-// DỮ LIỆU TĨNH
+// DỮ LIỆU TĨNH & HÀM HỖ TRỢ
 // =================================================================
 
 const partnersData = [
@@ -15,6 +15,17 @@ const partnersData = [
   { name: 'Reuzel', logo: '/images/reuzel.jpg', desc: 'Reuzel thương hiệu nổi tiếng hàng đầu tại Mỹ, lựa chọn của nhiều...' },
   { name: 'suavecito', logo: '/images/suavecito.jpg', desc: 'L\'Suavecito là thương hiệu mỹ phẩm hàng đầu thế giới, giúp mọi người có thể tiếp cận...' },
 ];
+
+// 📍 HÀM MỚI: Xử lý triệt để mã HTML và ký tự đặc biệt (như &nbsp;)
+const stripHtmlAndTruncate = (htmlString: string, maxLength: number) => {
+  if (!htmlString) return '';
+  // Dùng DOMParser để trình duyệt tự động dịch các mã HTML thành text thuần
+  const doc = new DOMParser().parseFromString(htmlString, 'text/html');
+  const plainText = doc.body.textContent || "";
+  
+  if (plainText.length <= maxLength) return plainText;
+  return plainText.substring(0, maxLength) + '...';
+};
 
 export default function Home() {
   const { data: services, isLoading: loadingService } = useGetServicesQuery();
@@ -60,13 +71,12 @@ export default function Home() {
             100% { background-position: 0% 50%; }
           }
           
-          /* 📍 ĐÃ THÊM: Class tạo chữ Gradient Vàng Kim Loại */
           .text-gold-gradient {
             background: linear-gradient(90deg, #926533 0%, #F5D580 50%, #926533 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            display: inline-block; /* Bắt buộc để gradient không bị kéo dài ra toàn viền */
+            display: inline-block;
           }
 
           .btn-gold-gradient {
@@ -155,7 +165,6 @@ export default function Home() {
               <div className="relative z-10 pl-4 lg:pl-10">
                 <div className="flex items-center gap-4 mb-4">
                   <div className="w-1.5 h-8 bg-[#926533]"></div>
-                  {/* 📍 ÁP DỤNG Gradient Text */}
                   <h2 className="text-3xl lg:text-4xl font-serif font-black uppercase tracking-widest text-gold-gradient">
                     Dịch Vụ Tóc
                   </h2>
@@ -174,7 +183,7 @@ export default function Home() {
             <div className="lg:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-12">
               {services?.slice(0, 4).map((item: any) => (
                 <div key={item._id} className="flex flex-col group">
-                  <Link to={`/services/${item._id}`} className="block relative bg-white border-[6px] border-[#721515] p-1.5 mb-5 shadow-lg">
+                  <Link to={`/services/${item._id}`} className="block relative bg-white border-[6px] border-[#0b2a4a] p-1.5 mb-5 shadow-lg">
                     <div className="relative overflow-hidden aspect-[3/4]">
                       <img src={item.image || 'https://via.placeholder.com/400x500?text=Service'} alt={item.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                     </div>
@@ -201,7 +210,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-      </div> {/* Kết thúc hộp số 1 */}
+      </div> 
 
       {/* ============================================== */}
       {/* KHU VỰC 2: SẢN PHẨM CHĂM SÓC */}
@@ -210,7 +219,6 @@ export default function Home() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center gap-4 mb-10">
             <div className="w-1.5 h-8 bg-[#926533]"></div>
-            {/* 📍 ÁP DỤNG Gradient Text */}
             <h2 className="text-2xl lg:text-3xl font-serif font-black uppercase tracking-widest text-gold-gradient">
               Sản Phẩm Chăm Sóc Tóc
             </h2>
@@ -341,7 +349,6 @@ export default function Home() {
               <div className="relative z-10">
                 <div className="flex items-center justify-center lg:justify-start gap-4 mb-6">
                   <div className="hidden lg:block w-1.5 h-8 bg-[#926533]"></div>
-                  {/* 📍 ÁP DỤNG Gradient Text */}
                   <h2 className="text-3xl lg:text-4xl font-serif font-black uppercase tracking-widest text-gold-gradient">
                     Stylist Của Chúng Tôi
                   </h2>
@@ -367,7 +374,6 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row justify-between items-center sm:items-end mb-8 border-b-2 border-gray-100 pb-4">
             <div className="flex items-center gap-4">
               <div className="w-1.5 h-8 bg-[#926533] hidden sm:block"></div>
-              {/* 📍 ÁP DỤNG Gradient Text */}
               <h1 className="text-2xl lg:text-3xl font-serif font-black uppercase tracking-widest text-gold-gradient">
                 Tin Tức & Xu Hướng
               </h1>
@@ -378,8 +384,8 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
             {displayNews.length > 0 ? (
               displayNews.map((item: any) => {
-                const plainTextContent = item.content ? item.content.replace(/<[^>]+>/g, '') : '';
-                const excerpt = item.shortDescription || (plainTextContent.substring(0, 100) + '...');
+                // 📍 ĐÃ SỬA: Sử dụng hàm mới để lấy đoạn trích dẫn sạch sẽ (cắt ở 100 ký tự)
+                const excerpt = item.shortDescription || stripHtmlAndTruncate(item.content, 100);
 
                 let thumbnail = item.image || item.imageUrl || item.thumbnail || item.thumb || item.picture || item.cover; 
                 if (!thumbnail && item.content) {
@@ -408,7 +414,10 @@ export default function Home() {
                       <Link to={`/news/${item._id}`}>
                         <h3 className="text-base sm:text-lg font-black text-[#0b2a4a] mb-3 line-clamp-2 group-hover:text-[#926533] transition-colors">{item.title || item.name}</h3>
                       </Link>
+                      
+                      {/* 📍 ĐÃ SỬA: Hiển thị mô tả sạch mã HTML */}
                       <p className="text-[13px] sm:text-sm text-gray-500 line-clamp-3 mb-4">{excerpt}</p>
+                      
                       <Link to={`/news/${item._id}`} className="mt-auto text-sm font-bold text-[#926533] hover:text-[#000] flex items-center gap-1 w-fit group/btn">Đọc tiếp <span className="group-hover/btn:translate-x-1 transition-transform">➔</span></Link>
                     </div>
                   </div>
@@ -425,7 +434,6 @@ export default function Home() {
           <div className="flex flex-col mb-8 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-4 mb-4">
               <div className="w-1.5 h-8 bg-[#926533] hidden sm:block"></div>
-              {/* 📍 ÁP DỤNG Gradient Text */}
               <h2 className="text-2xl lg:text-3xl font-serif font-black uppercase tracking-widest text-gold-gradient">
                 Đối Tác
               </h2>

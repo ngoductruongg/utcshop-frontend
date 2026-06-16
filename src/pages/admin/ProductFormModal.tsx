@@ -79,6 +79,18 @@ export default function ProductFormModal({ isOpen, onClose, initialData }: Props
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // 📍 BỔ SUNG LOGIC KIỂM TRA SỐ ÂM TRƯỚC KHI GỬI API
+    if (Number(price) < 0 || Number(stock) < 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Dữ liệu không hợp lệ',
+        text: 'Giá bán và Số lượng tồn kho không được phép nhỏ hơn 0!',
+        confirmButtonColor: '#0b2a4a',
+        customClass: { popup: 'rounded-3xl' }
+      });
+      return; // Chặn tiến trình submit
+    }
     
     const formData = new FormData();
     formData.append('name', name);
@@ -167,12 +179,14 @@ export default function ProductFormModal({ isOpen, onClose, initialData }: Props
               
               <div className="md:col-span-1">
                 <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-2">Giá bán (VNĐ) <span className="text-red-500">*</span></label>
-                <input type="number" required value={price} onChange={(e) => setPrice(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0b2a4a]/20 focus:border-[#0b2a4a] text-sm font-bold text-red-600 transition-all bg-gray-50 focus:bg-white" placeholder="250000" />
+                {/* 📍 THÊM THUỘC TÍNH min="0" VÀO ĐÂY */}
+                <input type="number" min="0" required value={price} onChange={(e) => setPrice(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0b2a4a]/20 focus:border-[#0b2a4a] text-sm font-bold text-red-600 transition-all bg-gray-50 focus:bg-white" placeholder="250000" />
               </div>
 
               <div className="md:col-span-1">
                 <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-2">Kho (Hộp) <span className="text-red-500">*</span></label>
-                <input type="number" required value={stock} onChange={(e) => setStock(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0b2a4a]/20 focus:border-[#0b2a4a] text-sm font-bold text-[#0b2a4a] transition-all bg-gray-50 focus:bg-white" placeholder="100" />
+                {/* 📍 THÊM THUỘC TÍNH min="0" VÀO ĐÂY */}
+                <input type="number" min="0" required value={stock} onChange={(e) => setStock(e.target.value)} className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0b2a4a]/20 focus:border-[#0b2a4a] text-sm font-bold text-[#0b2a4a] transition-all bg-gray-50 focus:bg-white" placeholder="100" />
               </div>
 
               <div className="md:col-span-1">

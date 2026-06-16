@@ -1,5 +1,7 @@
+
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
+import Swal from 'sweetalert2'; // 📍 BỔ SUNG: Import SweetAlert2
 import { 
   useGetCommentsQuery, 
   useAddCommentMutation,
@@ -26,36 +28,95 @@ export default function ProductComments({ productId }: { productId: string }) {
 
   const comments = commentData?.data || [];
 
+  // ==========================================
   // Hàm Gửi bình luận mới
+  // ==========================================
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return alert('Vui lòng nhập nội dung!');
+    if (!content.trim()) {
+      // 📍 SỬA: Thay alert bằng Swal cho cảnh báo nhập rỗng
+      Swal.fire({
+        icon: 'warning',
+        title: 'Cảnh báo',
+        text: 'Vui lòng nhập nội dung bình luận!',
+        confirmButtonColor: '#2563eb'
+      });
+      return;
+    }
+
     try {
       await addComment({ productId, content }).unwrap();
       setContent('');
-    } catch (error) {
-      alert('❌ Lỗi khi gửi bình luận!');
+      // Thêm thông báo thành công cho mượt mà
+      Swal.fire({ icon: 'success', title: 'Thành công', text: 'Bình luận của bạn đã được đăng!', timer: 1500, showConfirmButton: false });
+    } catch (error: any) {
+      // 📍 SỬA: Thay alert báo lỗi bằng Swal
+      Swal.fire({
+        icon: 'error',
+        title: 'Thất bại',
+        text: `❌ ${error?.data?.message || 'Lỗi khi gửi bình luận!'}`,
+        confirmButtonColor: '#2563eb'
+      });
     }
   };
 
+  // ==========================================
   // Hàm Lưu bình luận đã sửa
+  // ==========================================
   const handleSaveEdit = async (commentId: string) => {
-    if (!editContent.trim()) return;
+    // 📍 SỬA: Bắt lỗi nếu nội dung sửa bị để trống
+    if (!editContent.trim()) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Không thể lưu',
+        text: 'Nội dung bình luận không được để trống!',
+        confirmButtonColor: '#2563eb'
+      });
+      return;
+    }
+
     try {
       await editComment({ id: commentId, content: editContent }).unwrap();
       setEditingId(null); // Tắt chế độ sửa
-    } catch (error) {
-      alert('❌ Lỗi khi sửa bình luận!');
+      Swal.fire({ icon: 'success', title: 'Thành công', text: 'Đã cập nhật bình luận!', timer: 1500, showConfirmButton: false });
+    } catch (error: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Thất bại',
+        text: `❌ ${error?.data?.message || 'Lỗi khi sửa bình luận!'}`,
+        confirmButtonColor: '#2563eb'
+      });
     }
   };
 
+  // ==========================================
   // Hàm Xóa bình luận
+  // ==========================================
   const handleDelete = async (commentId: string) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa bình luận này?')) {
+    // 📍 SỬA: Thay window.confirm bằng Swal
+    const confirm = await Swal.fire({
+      title: 'Xóa bình luận?',
+      text: 'Bạn có chắc chắn muốn xóa bình luận này không?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#9ca3af',
+      confirmButtonText: 'Có, xóa ngay',
+      cancelButtonText: 'Hủy',
+      customClass: { popup: 'rounded-2xl' }
+    });
+
+    if (confirm.isConfirmed) {
       try {
         await deleteMyComment(commentId).unwrap();
-      } catch (error) {
-        alert('❌ Lỗi khi xóa bình luận!');
+        Swal.fire({ icon: 'success', title: 'Đã xóa!', text: 'Bình luận đã được xóa bỏ.', timer: 1500, showConfirmButton: false });
+      } catch (error: any) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Lỗi',
+          text: `❌ ${error?.data?.message || 'Lỗi khi xóa bình luận!'}`,
+          confirmButtonColor: '#2563eb'
+        });
       }
     }
   };
@@ -101,9 +162,6 @@ export default function ProductComments({ productId }: { productId: string }) {
           <p className="text-gray-500 italic text-center py-6 bg-gray-50 rounded-xl">Chưa có bình luận nào.</p>
         ) : (
           comments.map((comment: any) => {
-            // ==========================================
-            // LOGIC FIX: KIỂM TRA CHÍNH CHỦ CHUẨN XÁC NHẤT
-            // ==========================================
             const myId = currentUser?._id || currentUser?.id || currentUser?.userId;
             const authorId = comment.user?._id || comment.user?.id || comment.user;
             const isOwner = myId && authorId && (String(myId) === String(authorId));

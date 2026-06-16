@@ -1,22 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRegisterMutation } from '../../Api/authApi';
+import Swal from 'sweetalert2'; // 📍 BỔ SUNG: Import SweetAlert2
 
 export default function Register() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState(''); 
   const [password, setPassword] = useState('');
-  // 📍 BỔ SUNG: State cho Xác nhận mật khẩu
   const [confirmPassword, setConfirmPassword] = useState('');
   
-  // 📍 BỔ SUNG: State lưu trữ lỗi của từng ô nhập
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   const [registerApi, { isLoading }] = useRegisterMutation();
   const navigate = useNavigate();
 
-  // 📍 HÀM VALIDATE KIỂM TRA DỮ LIỆU
   const validateForm = () => {
     let newErrors: { [key: string]: string } = {};
     let isValid = true;
@@ -27,7 +25,7 @@ export default function Register() {
       isValid = false;
     }
 
-    // 2. Check Email (Dùng Regex cơ bản)
+    // 2. Check Email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email.trim()) {
       newErrors.email = 'Vui lòng nhập email';
@@ -37,13 +35,13 @@ export default function Register() {
       isValid = false;
     }
 
-    // 3. Check Số điện thoại (Chỉ nhận 10 chữ số)
-    const phoneRegex = /^[0-9]{10}$/;
+    // 3. Check Số điện thoại (📍 SỬA: Bắt đầu bằng 0 và có 10 chữ số)
+    const phoneRegex = /^0[0-9]{9}$/;
     if (!phone.trim()) {
       newErrors.phone = 'Vui lòng nhập số điện thoại';
       isValid = false;
     } else if (!phoneRegex.test(phone)) {
-      newErrors.phone = 'Số điện thoại phải bao gồm đúng 10 chữ số';
+      newErrors.phone = 'Số điện thoại phải bắt đầu bằng số 0 và có đúng 10 chữ số';
       isValid = false;
     }
 
@@ -69,17 +67,32 @@ export default function Register() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // 📍 Chạy Validate trước khi gọi API
     if (!validateForm()) {
-      return; // Nếu có lỗi thì dừng lại, không gọi API
+      return; 
     }
 
     try {
       await registerApi({ name, email, phone, password }).unwrap(); 
-      alert('🎉 Đăng ký thành công! Đang chuyển đến trang đăng nhập...');
-      navigate('/login');
+      
+      // 📍 SỬA: Đổi từ alert sang Swal cho thông báo thành công
+      Swal.fire({
+        icon: 'success',
+        title: 'Thành công!',
+        text: '🎉 Đăng ký thành công! Đang chuyển đến trang đăng nhập...',
+        timer: 2000,
+        showConfirmButton: false
+      }).then(() => {
+        navigate('/login');
+      });
+
     } catch (error) {
-      alert('❌ Đăng ký thất bại. Email hoặc Số điện thoại có thể đã tồn tại!');
+      // 📍 SỬA: Đổi từ alert sang Swal cho thông báo thất bại
+      Swal.fire({
+        icon: 'error',
+        title: 'Đăng ký thất bại',
+        text: '❌ Email hoặc Số điện thoại có thể đã tồn tại!',
+        confirmButtonColor: '#0b2a4a'
+      });
     }
   };
 
@@ -110,7 +123,6 @@ export default function Register() {
           <p className="text-sm text-gray-500 mt-2 font-medium">Gia nhập hệ thống BarberShop đẳng cấp</p>
         </div>
 
-        {/* 📍 SỬA ĐỔI Ô INPUT: Thêm viền đỏ và text cảnh báo nếu có lỗi */}
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           {/* Ô Nhập Họ Tên */}
           <div>
@@ -128,7 +140,7 @@ export default function Register() {
                 value={name} 
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (errors.name) setErrors({...errors, name: ''}); // Xóa lỗi khi người dùng gõ lại
+                  if (errors.name) setErrors({...errors, name: ''}); 
                 }}
               />
             </div>
@@ -174,7 +186,6 @@ export default function Register() {
                 placeholder="0912345678"
                 value={phone} 
                 onChange={(e) => {
-                  // Chỉ cho phép nhập số
                   const val = e.target.value.replace(/[^0-9]/g, '');
                   setPhone(val);
                   if (errors.phone) setErrors({...errors, phone: ''});
@@ -208,7 +219,6 @@ export default function Register() {
               {errors.password && <p className="text-red-500 text-[10px] font-bold mt-1.5 px-1 leading-tight">{errors.password}</p>}
             </div>
 
-            {/* 📍 Ô XÁC NHẬN MẬT KHẨU (MỚI) */}
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
                 Xác nhận pass <span className="text-red-500">*</span>

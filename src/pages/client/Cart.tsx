@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useGetCartQuery, useAddToCartMutation, useDecreaseQuantityMutation, useRemoveFromCartMutation } from '../../Api/cartApi';
+import Swal from 'sweetalert2';
 
 export default function Cart() {
   const { data: cartData, isLoading } = useGetCartQuery();
@@ -13,6 +14,36 @@ export default function Cart() {
 
   const items = cartData?.data?.items || [];
   const totalPrice = items.reduce((sum: number, item: any) => sum + (item.product?.price * item.quantity), 0);
+
+  // ==========================================
+  // 📍 HÀM XỬ LÝ TĂNG SỐ LƯỢNG (CÓ CHECK TỒN KHO)
+  // ==========================================
+  const handleIncreaseQuantity = async (item: any) => {
+    // 1. Chặn ngay ở Frontend nếu khách bấm vượt quá kho
+    if (item.quantity >= item.product.stock) {
+      return Swal.fire({
+        icon: 'warning',
+        title: 'Đạt giới hạn!',
+        text: `Rất tiếc, kho chỉ còn ${item.product.stock} sản phẩm.`,
+        confirmButtonColor: '#0b2a4a',
+        customClass: { popup: 'rounded-2xl' }
+      });
+    }
+
+    // 2. Nếu hợp lệ, gọi API cộng thêm 1
+    try {
+      await addToCart({ productId: item.product._id, quantity: 1 }).unwrap();
+    } catch (error: any) {
+      // 3. Hứng lỗi từ Backend (nếu có)
+      Swal.fire({
+        icon: 'error',
+        title: 'Lỗi thêm số lượng',
+        text: error?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại!',
+        confirmButtonColor: '#0b2a4a',
+        customClass: { popup: 'rounded-2xl' }
+      });
+    }
+  };
 
   return (
     <div className="bg-gray-50 min-h-screen py-8 sm:py-12">
@@ -84,9 +115,25 @@ export default function Cart() {
               {items.map((item: any) => item.product && (
                 <div key={item._id} className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 group hover:shadow-md hover:border-gray-200 transition-all relative">
                   
-                  {/* Nút Xóa (Nằm góc trên cùng bên phải ở Mobile, nằm trong cụm nút ở PC) */}
+                  {/* Nút Xóa */}
                   <button 
-                    onClick={() => removeFromCart(item.product._id)} 
+                    onClick={() => {
+                      Swal.fire({
+                        title: 'Xóa sản phẩm?',
+                        text: "Bạn có chắc muốn bỏ sản phẩm này khỏi giỏ?",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#0b2a4a',
+                        confirmButtonText: 'Xóa ngay',
+                        cancelButtonText: 'Giữ lại',
+                        customClass: { popup: 'rounded-2xl' }
+                      }).then((result) => {
+                        if (result.isConfirmed) {
+                          removeFromCart(item.product._id);
+                        }
+                      })
+                    }} 
                     className="absolute sm:static top-4 right-4 sm:order-last w-8 h-8 sm:w-10 sm:h-10 bg-red-50 text-red-400 hover:bg-red-500 hover:text-white rounded-xl flex items-center justify-center transition-colors shrink-0"
                     title="Xóa sản phẩm"
                   >
@@ -94,18 +141,22 @@ export default function Cart() {
                   </button>
 
                   {/* Ảnh sản phẩm */}
-                  <Link to={`/products/${item.product._id}`} className="w-full sm:w-28 h-32 sm:h-28 bg-gradient-to-tr from-gray-100 to-white rounded-2xl p-2 flex-shrink-0 block">
-                    <img src={item.product.image || 'https://via.placeholder.com/150'} className="w-full h-full object-contain drop-shadow-sm group-hover:scale-110 transition-transform duration-500" alt={item.product.name} />
+                  <Link to={`/products/${item.product._id}`} className="w-full sm:w-28 h-32 sm:h-28 bg-gradient-to-tr from-gray-100 to-white rounded-2xl p-2 flex-shrink-0 block relative">
+                    {/* Badge Hết hàng nếu trong lúc để ở giỏ hàng mà bị người khác mua hết */}
+                    {item.product.stock < 1 && (
+                      <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[9px] font-black px-2 py-1 rounded-md uppercase tracking-wider z-10 shadow-md">Hết hàng</span>
+                    )}
+                    <img src={item.product.image || 'https://via.placeholder.com/150'} className={`w-full h-full object-contain drop-shadow-sm transition-transform duration-500 ${item.product.stock < 1 ? 'grayscale opacity-50' : 'group-hover:scale-110'}`} alt={item.product.name} />
                   </Link>
 
                   {/* Thông tin Text */}
                   <div className="flex-1 text-center sm:text-left w-full">
                     <Link to={`/products/${item.product._id}`}>
-                      <h3 className="font-black text-[#0b2a4a] text-[15px] sm:text-[17px] leading-snug mb-1 hover:text-[#926533] transition-colors line-clamp-2">
+                      <h3 className={`font-black text-[15px] sm:text-[17px] leading-snug mb-1 transition-colors line-clamp-2 ${item.product.stock < 1 ? 'text-gray-400 line-through' : 'text-[#0b2a4a] hover:text-[#926533]'}`}>
                         {item.product.name}
                       </h3>
                     </Link>
-                    <p className="text-red-600 font-black text-lg sm:text-xl drop-shadow-sm">
+                    <p className={`font-black text-lg sm:text-xl drop-shadow-sm ${item.product.stock < 1 ? 'text-gray-400' : 'text-red-600'}`}>
                       {item.product.price.toLocaleString()} đ
                     </p>
                   </div>
@@ -117,12 +168,16 @@ export default function Cart() {
                         onClick={() => decreaseQuantity({ productId: item.product._id })} 
                         className="w-10 sm:w-12 h-10 sm:h-12 hover:bg-gray-200 font-black text-[#0b2a4a] text-lg transition-colors active:bg-gray-300"
                       >-</button>
+                      
                       <span className="w-10 sm:w-12 text-center font-black text-[#0b2a4a] text-sm sm:text-base border-x-2 border-gray-100 bg-white h-10 sm:h-12 flex items-center justify-center">
                         {item.quantity}
                       </span>
+                      
                       <button 
-                        onClick={() => addToCart({ productId: item.product._id, quantity: 1 })} 
-                        className="w-10 sm:w-12 h-10 sm:h-12 hover:bg-gray-200 font-black text-[#0b2a4a] text-lg transition-colors active:bg-gray-300"
+                        // 📍 Thay thế hàm trực tiếp bằng hàm kiểm tra tồn kho
+                        onClick={() => handleIncreaseQuantity(item)} 
+                        disabled={item.product.stock < 1} // Khóa hẳn nếu hết hàng
+                        className="w-10 sm:w-12 h-10 sm:h-12 hover:bg-gray-200 font-black text-[#0b2a4a] text-lg transition-colors active:bg-gray-300 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                       >+</button>
                     </div>
                   </div>
@@ -156,6 +211,20 @@ export default function Cart() {
 
               <Link 
                 to="/checkout" 
+                onClick={(e) => {
+                  // Chặn không cho qua trang thanh toán nếu có sản phẩm hết hàng trong giỏ
+                  const hasOutOfStock = items.some((item: any) => item.product.stock < 1);
+                  if (hasOutOfStock) {
+                    e.preventDefault();
+                    Swal.fire({
+                      icon: 'error',
+                      title: 'Lỗi giỏ hàng',
+                      text: 'Có sản phẩm đã hết hàng trong giỏ. Vui lòng xóa trước khi thanh toán!',
+                      confirmButtonColor: '#0b2a4a',
+                      customClass: { popup: 'rounded-2xl' }
+                    });
+                  }
+                }}
                 className="w-full btn-gold-gradient py-4.5 rounded-xl text-[13px] sm:text-[14px] uppercase font-black tracking-widest shadow-lg flex justify-center items-center gap-2 hover:-translate-y-1"
               >
                 <span>💳</span> TIẾN HÀNH THANH TOÁN
